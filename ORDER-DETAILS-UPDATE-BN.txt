@@ -1,0 +1,17 @@
+BD BOOST - Order & Service Discovery Update
+
+Updated files:
+- src/App.jsx: platform filters in Services and New Order, service search, category filter, updated order form, automatic charge preview, service details panel. Existing create_order RPC and SMMSUN/A2Z dispatch calls are retained.
+- src/styles.css: responsive platform buttons and Service Details styling, using the existing BD BOOST gold/dark theme.
+
+No Supabase SQL migration or Edge Function changes are required for this UI update.
+
+Setup on Windows:
+1. Extract this ZIP.
+2. Open the folder containing package.json.
+3. Copy your existing .env file into that same folder (do not upload or share it).
+4. Open Command Prompt or PowerShell in that folder.
+5. Run: npm.cmd install
+6. Run: npm.cmd run dev
+
+Provider data fields such as start time, speed, drop ratio, quality, refill, link format and details are shown when present in the service row. If absent, the UI shows a neutral unavailable value instead of inventing provider information.

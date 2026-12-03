@@ -1,0 +1,14 @@
+[functions.smmsun-provider]
+verify_jwt = true
+
+[functions.smmsun-order-dispatch]
+verify_jwt = true
+
+[functions.smmsun-order-status]
+verify_jwt = true
+
+[functions.smmsun-order-status-worker]
+verify_jwt = false
+
+[functions.smmsun-price-sync-worker]
+verify_jwt = false
