@@ -320,7 +320,11 @@ function Auth({t,notify}){
       <form onSubmit={submit} className="space-y-4">{mode==='register'&&<Field label={t.name} value={name} onChange={setName} placeholder="Your name"/>}<Field label={t.email} value={email} onChange={setEmail} type="email" placeholder="you@example.com"/><Field label={t.password} value={password} onChange={setPassword} type="password" placeholder="••••••••"/><button disabled={busy} className="btn-primary w-full">{busy?'Please wait...':mode==='login'?t.signIn:t.create}<ArrowUpRight size={16}/></button></form>
       <div className="my-5 flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-line"/><span>OR</span><span className="h-px flex-1 bg-line"/></div>
       <button type="button" onClick={googleSignIn} disabled={busy} className="flex w-full items-center justify-center gap-3 rounded-xl border border-line bg-white/[.04] px-4 py-3 text-sm font-semibold text-slate-100 transition hover:border-brand/60 hover:bg-white/[.07]"><Chrome size={18}/> Continue with Google</button>
-      <div className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-100/80"><b>{t.demo}:</b> {t.demoHint}</div>
+      {!isConfigured && (
+        <div className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-100/80">
+          <b>{t.demo}:</b> {t.demoHint}
+        </div>
+      )}
     </div>
 
     <aside className="bb-auth-card bb-auth-trust">
