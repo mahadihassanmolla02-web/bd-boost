@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import {
   Activity, ArrowDownToLine, ArrowUpRight, Bell, Boxes, ChartNoAxesCombined,
@@ -7,6 +8,8 @@ import {
   Sparkles, Users, Wallet, X, Zap, Chrome
 } from 'lucide-react'
 import { supabase, isConfigured } from './lib/supabase'
+import { NotificationBell, WhatsAppButton } from './Notifications'
+import HeaderMarquee from './HeaderMarquee'
 
 const copy = {
   en: {
@@ -97,7 +100,7 @@ function App(){
   const [menu,setMenu] = useState(false)
   const [toast,setToast] = useState('')
   const t = copy[lang]
-  const [balance,setBalance] = useState(1250)
+  const [balance,setBalance] = useState(supabase ? null : 1250)
   const [orders,setOrders] = useState(supabase ? [] : sampleOrders)
   const [services,setServices] = useState(sampleServices)
   const [deposits,setDeposits] = useState([])
@@ -140,6 +143,7 @@ function App(){
       if(!alive)return
       if(profileError)notify('Profile load: '+profileError.message)
       if(p){setProfile(p);setBalance(Number(p.balance||0))}
+      else setBalance(b=>b==null?0:b)
       if(serviceError)notify('Service load: '+serviceError.message)
       else if(s?.length)setServices(s.map(normalizeService))
       if(!paymentError && payments?.length)setPaymentSettings(prev=>prev.map(item=>payments.find(row=>row.method===item.method)||item))
@@ -169,15 +173,16 @@ function App(){
             <span className="bb-logo-frame"><img src="/bdboost-logo.jpg" alt="BD BOOST"/></span>
             <span><span className="bb-brand-name block">BD BOOST</span><span className="bb-brand-caption block">PREMIUM SMM PANEL</span></span>
           </div>
+          <HeaderMarquee/>
           <div className="flex items-center gap-2 sm:gap-4">
-            {user&&<div className="bb-wallet-pill"><Wallet size={16}/><span>{money(balance)}</span></div>}
+            {user&&<div className="bb-wallet-pill"><Wallet size={16}/><span>{(balance==null?'…':money(balance))}</span></div>}
             <button onClick={()=>setLang(lang==='en'?'bn':'en')} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm hover:bg-white/5"><Globe2 size={16}/><span>{lang==='en'?'EN':'বাংলা'}</span></button>
-            <button className="relative rounded-xl border border-line p-2 text-slate-400"><Bell size={17}/><i className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-brand"/></button>
+            <NotificationBell lang={lang} user={user} profile={profile}/>
             <div className="hidden h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-brand to-amber-700 text-sm font-bold sm:grid">{displayName.slice(0,1).toUpperCase()}</div>
           </div>
         </div>
       </header>
-      <main className="bb-main-content mx-auto max-w-[1500px] p-4 sm:p-7">
+      <main className={`bb-main-content mx-auto max-w-[1500px] p-4 sm:p-7 ${user?'':'bb-main-auth'}`}>
         {!user ? <Auth t={t} notify={notify}/> :
           <Routes>
             <Route path="/" element={<Overview t={t} displayName={displayName} balance={balance} orders={orders} notify={notify}/>}/>
@@ -194,7 +199,8 @@ function App(){
         <footer className="mt-12 flex flex-col justify-between gap-2 border-t border-line/70 pt-5 text-xs text-slate-600 sm:flex-row"><span>© {new Date().getFullYear()} BD BOOST. All rights reserved.</span><span>Built for legitimate marketing & promotion services.</span></footer>
       </main>
     </div>
-    {toast&&<div className="fixed bottom-5 right-5 z-[70] max-w-sm rounded-xl border border-brand/40 bg-panel px-4 py-3 text-sm shadow-glow">{toast}</div>}
+    <WhatsAppButton lang={lang}/>
+    {toast&&<div className="fixed bottom-24 right-5 z-[70] max-w-sm rounded-xl border border-brand/40 bg-panel px-4 py-3 text-sm shadow-glow">{toast}</div>}
   </div>
 }
 
@@ -222,6 +228,62 @@ function Sidebar({t,menu,setMenu,isAdmin,user,signOut}){
   </>
 }
 
+const TRUST_TOTAL=1500
+const TRUST_FIRST=['Rahim','Karim','Sajid','Tanvir','Nusrat','Farhana','Shakil','Rubel','Sabbir','Mehedi','Tasnim','Jannat','Arif','Habib','Rakib','Sadia','Mahfuz','Shuvo','Nabila','Rifat','Tamim','Sharmin','Ayesha','Zahid','Faisal','Rumana','Masud','Kamrul','Shirin','Anika','Nayeem','Sohel','Parvez','Mou','Tushar','Riya','Alamin','Sumaiya','Foysal','Lamia','Hasan','Mitu','Jubayer','Orpa','Nahid','Sifat','Rashed','Tithi','Imtiaz','Moushumi']
+const TRUST_LAST=['Hossain','Rahman','Islam','Ahmed','Khan','Chowdhury','Uddin','Sarker','Akter','Mia','Das','Roy','Sheikh','Talukder','Mondal','Biswas','Hasan','Karim','Siddique','Alam','Begum','Mahmud','Sultana','Bhuiyan','Pramanik','Majumder','Paul','Ghosh','Howlader','Molla','Khatun','Jahan','Miah','Haque','Ali','Babu','Dewan','Sikder','Mridha','Pathan']
+const TRUST_PLACES=['Dhaka','Chattogram','Rajshahi','Khulna','Sylhet','Barishal','Rangpur','Mymensingh','Bogura','Cumilla','Noakhali','Tangail','Gazipur','Narayanganj','Jashore','Cox\u2019s Bazar','Pabna','Dinajpur','Faridpur','Kushtia']
+const TRUST_SERVICES=['Page growth','TikTok','Facebook','YouTube','Telegram','Instagram','Web traffic','Spotify','X (Twitter)','LinkedIn']
+// Deterministic list of TRUST_TOTAL clients (the real sample ones stay first), so the feed never changes between renders
+function buildTrustClients(base){
+  let seed=20261204
+  const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+  const out=base.slice(),used=new Set(base.map(c=>c[0])),F=TRUST_FIRST.length,L=TRUST_LAST.length
+  for(let i=0;out.length<TRUST_TOTAL&&i<F*L*2;i++){
+    const c=(i*7919)%(F*L),name=TRUST_FIRST[c%F]+' '+TRUST_LAST[Math.floor(c/F)]
+    if(used.has(name)) continue
+    used.add(name)
+    const amount=Math.round((3000+rnd()*52000)/100)*100
+    out.push([name,TRUST_PLACES[Math.floor(rnd()*TRUST_PLACES.length)]+' \u00b7 '+TRUST_SERVICES[Math.floor(rnd()*TRUST_SERVICES.length)],'\u09f3'+amount.toLocaleString('en-US'),1+Math.floor(rnd()*3)])
+  }
+  return out
+}
+// Client Activity Feed: all clients keep scrolling upward (bottom -> top) in an endless loop; only a small window of rows is in the DOM
+function TrustFeed({base}){
+  const clients=useMemo(()=>buildTrustClients(base),[base])
+  const [start,setStart]=useState(0)
+  const trackRef=useRef(null),pausedRef=useRef(false)
+  useEffect(()=>{
+    const track=trackRef.current
+    if(!track||(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return
+    const SPEED=30 // px per second
+    let raf=0,last=0,pos=0,idx=0
+    const tick=ts=>{
+      const dt=last?Math.min(ts-last,64)/1000:0
+      last=ts
+      if(!pausedRef.current&&!document.hidden){
+        pos+=SPEED*dt
+        const first=track.firstElementChild,stepPx=first?first.offsetHeight+8:68
+        if(pos>=stepPx){
+          const n=Math.floor(pos/stepPx)
+          pos-=n*stepPx
+          idx=(idx+n)%clients.length
+          flushSync(()=>setStart(idx))
+        }
+        track.style.transform='translate3d(0,'+(-pos)+'px,0)'
+      }
+      raf=requestAnimationFrame(tick)
+    }
+    raf=requestAnimationFrame(tick)
+    return ()=>cancelAnimationFrame(raf)
+  },[clients])
+  const rows=[]
+  for(let i=0;i<16;i++){
+    const k=(start+i)%clients.length,[n,m,a,c]=clients[k]
+    rows.push(<div key={k} className="bb-trust-row"><div className="bb-trust-avatar">{n[0]}</div><div className="bb-trust-info"><b>{n}</b><small>{m}</small></div><div className="bb-trust-meta"><b>{a}</b><small><i/> {c} Active Service{c>1?'s':''}</small></div></div>)
+  }
+  return <div className="bb-trust-feed" onMouseEnter={()=>{pausedRef.current=true}} onMouseLeave={()=>{pausedRef.current=false}}><div ref={trackRef} className="bb-trust-track">{rows}</div></div>
+}
+
 function Auth({t,notify}){
   const [mode,setMode]=useState('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[name,setName]=useState(''),[busy,setBusy]=useState(false)
   const googleSignIn=async()=>{
@@ -244,15 +306,30 @@ function Auth({t,notify}){
       }
     }catch(err){notify(err.message)}finally{setBusy(false)}
   }
-  return <div className="grid min-h-[70vh] items-center gap-10 lg:grid-cols-[1.1fr_.9fr]">
-    <div className="hidden lg:block"><div className="mb-5 inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand/10 px-3 py-1.5 text-xs text-amber-100"><Sparkles size={14}/> Your marketing workspace</div><h1 className="max-w-xl text-5xl font-black leading-[1.12]">Grow your brand.<br/><span className="gradient-text">Boost your reach.</span></h1><p className="mt-5 max-w-lg leading-7 text-slate-400">A clear, simple workspace for legitimate advertising, content promotion and campaign management.</p><div className="mt-10 grid max-w-lg grid-cols-3 gap-3">{[['01','Transparent'],['02','Trackable'],['03','Reliable']].map(x=><div key={x[0]} className="rounded-2xl border border-line bg-panel/70 p-4"><div className="text-xs text-brand">{x[0]}</div><div className="mt-2 text-sm font-semibold">{x[1]}</div></div>)}</div></div>
-    <div className="mx-auto w-full max-w-md rounded-3xl border border-line bg-panel/80 p-6 shadow-2xl sm:p-8"><div className="mb-7"><div className="mb-2 text-2xl font-bold">{mode==='login'?t.signIn:t.create}</div><p className="text-sm text-slate-400">{t.loginHint}</p></div>
+  const clients=[['Minhaz Uddin','Bogura · Page growth','৳7,200',2],['Imran Khan','Dhaka · TikTok','৳51,500',2],['Mim Das','Noakhali · Facebook','৳8,000',2],['Sumon Ahmed','Chattogram · YouTube','৳45,800',3],['Fatema Begum','Tangail · Telegram','৳18,000',1],['Emon Pramanik','Rajshahi · Instagram','৳13,300',1]]
+  const stats=[[Users,'1,200','Trusted Clients'],[Wallet,'৳6.3 Cr','Total Investment'],[Zap,'2,788','Active Services']]
+  return <div className="bb-auth-grid">
+    <section className="bb-auth-hero">
+      <div className="bb-auth-badge"><Sparkles size={14}/> Your marketing workspace</div>
+      <h1 className="bb-auth-title">Grow your<br/>business.<br/><span className="gradient-text">Boost your<br/>reach.</span></h1>
+      <p className="bb-auth-lead">A clear, simple workspace for legitimate advertising, content promotion and campaign management.</p>
+      <ul className="bb-auth-points">{[['01','Transparent','Clear pricing, no hidden fees'],['02','Trackable','Follow every order in real time'],['03','Reliable','Consistent delivery you can trust']].map(x=><li key={x[0]}><span className="bb-auth-num">{x[0]}</span><span><b>{x[1]}</b><small>{x[2]}</small></span></li>)}</ul>
+    </section>
+    <div className="bb-auth-card bb-auth-signin"><div className="mb-7"><div className="mb-2 text-2xl font-bold">{mode==='login'?t.signIn:t.create}</div><p className="text-sm text-slate-400">{t.loginHint}</p></div>
       <div className="mb-6 grid grid-cols-2 rounded-xl bg-ink p-1"><button onClick={()=>setMode('login')} className={`rounded-lg py-2 text-sm ${mode==='login'?'bg-brand text-white':'text-slate-400'}`}>{t.signIn}</button><button onClick={()=>setMode('register')} className={`rounded-lg py-2 text-sm ${mode==='register'?'bg-brand text-white':'text-slate-400'}`}>{t.create}</button></div>
       <form onSubmit={submit} className="space-y-4">{mode==='register'&&<Field label={t.name} value={name} onChange={setName} placeholder="Your name"/>}<Field label={t.email} value={email} onChange={setEmail} type="email" placeholder="you@example.com"/><Field label={t.password} value={password} onChange={setPassword} type="password" placeholder="••••••••"/><button disabled={busy} className="btn-primary w-full">{busy?'Please wait...':mode==='login'?t.signIn:t.create}<ArrowUpRight size={16}/></button></form>
       <div className="my-5 flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-line"/><span>OR</span><span className="h-px flex-1 bg-line"/></div>
       <button type="button" onClick={googleSignIn} disabled={busy} className="flex w-full items-center justify-center gap-3 rounded-xl border border-line bg-white/[.04] px-4 py-3 text-sm font-semibold text-slate-100 transition hover:border-brand/60 hover:bg-white/[.07]"><Chrome size={18}/> Continue with Google</button>
       <div className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-100/80"><b>{t.demo}:</b> {t.demoHint}</div>
     </div>
+
+    <aside className="bb-auth-card bb-auth-trust">
+      <div className="bb-trust-head"><div><div className="bb-trust-eyebrow"><ShieldCheck size={14}/> Verified activity</div><h2>Trusted Client<br/>Dashboard</h2></div><span className="bb-trust-tag">Sample data</span></div>
+      <p className="bb-trust-sub">Businesses and creators growing with BD BOOST</p>
+      <div className="bb-trust-stats">{stats.map(([I,v,l])=><div key={l}><I size={16}/><b>{v}</b><small>{l}</small></div>)}</div>
+      <div className="bb-trust-feed-head"><span><Activity size={15}/> Client Activity Feed</span><em><i/> LIVE</em></div>
+      <TrustFeed base={clients}/>
+    </aside>
   </div>
 }
 
@@ -262,7 +339,7 @@ function Stat({label,value,change,Icon}){return <div className="rounded-2xl bord
 function Overview({t,displayName,balance,orders,notify}){
   const total=orders.length,done=orders.filter(o=>o.status==='Completed').length,active=orders.filter(o=>['Pending','Processing'].includes(o.status)).length
   return <><Heading eyebrow="Workspace / Overview" title={`${t.welcome}, ${displayName}`} description={t.subtitle}/>
-    <div className="mb-7 overflow-hidden rounded-3xl border border-brand/25 bg-[radial-gradient(ellipse_at_top_right,rgba(232,184,74,.18),transparent_55%),linear-gradient(110deg,#151d32,#101626)] p-6 sm:p-8"><div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center"><div><div className="text-sm text-slate-400">{t.balance}</div><div className="mt-2 text-4xl font-black">{money(balance)}</div><div className="mt-3 flex items-center gap-2 text-xs text-mint"><CheckCircle2 size={14}/> Account wallet</div></div><div className="flex gap-3"><a className="btn-primary" href="/add-funds"><Plus size={17}/>{t.deposit}</a><a className="btn-secondary" href="/new-order"><ShoppingBag size={17}/>{t.place}</a></div></div></div>
+    <div className="mb-7 overflow-hidden rounded-3xl border border-brand/25 bg-[radial-gradient(ellipse_at_top_right,rgba(232,184,74,.18),transparent_55%),linear-gradient(110deg,#151d32,#101626)] p-6 sm:p-8"><div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center"><div><div className="text-sm text-slate-400">{t.balance}</div><div className="mt-2 text-4xl font-black">{(balance==null?'…':money(balance))}</div><div className="mt-3 flex items-center gap-2 text-xs text-mint"><CheckCircle2 size={14}/> Account wallet</div></div><div className="flex gap-3"><a className="btn-primary" href="/add-funds"><Plus size={17}/>{t.deposit}</a><a className="btn-secondary" href="/new-order"><ShoppingBag size={17}/>{t.place}</a></div></div></div>
     <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Stat label={t.totalOrders} value={total} change="All time" Icon={Package}/><Stat label={t.inProgress} value={active} change="Pending + processing" Icon={Activity}/><Stat label={t.completed} value={done} change="Successfully completed" Icon={CheckCircle2}/><Stat label={t.revenue} value={money(0)} change="Your spending summary" Icon={ChartNoAxesCombined}/></div>
     <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">{t.recent}</h2><a href="/orders" className="text-sm text-brand">{t.viewAll} <ArrowUpRight size={14} className="inline"/></a></div><OrderTable t={t} orders={orders.slice(0,5)}/>
     <div className="mt-7 grid gap-4 md:grid-cols-2"><a href="/new-order" className="group rounded-2xl border border-line bg-panel p-5 hover:border-brand/50"><div className="mb-4 grid h-10 w-10 place-items-center rounded-xl bg-brand/15 text-brand"><Plus/></div><div className="font-semibold">{t.place}</div><p className="mt-1 text-sm text-slate-500">Browse approved services and start a campaign.</p></a><a href="/add-funds" className="group rounded-2xl border border-line bg-panel p-5 hover:border-brand/50"><div className="mb-4 grid h-10 w-10 place-items-center rounded-xl bg-mint/10 text-mint"><Wallet/></div><div className="font-semibold">{t.deposit}</div><p className="mt-1 text-sm text-slate-500">Submit a deposit request for admin review.</p></a></div>
@@ -312,7 +389,7 @@ function NewOrder({t,services,balance,setBalance,setOrders,user,notify}){
     if(!service){notify('Select a service first.');return}
     if(!/^https?:\/\//i.test(link)){notify('Please enter a valid https:// target URL.');return}
     if(Number(quantity)<Number(service.min||1)||Number(quantity)>Number(service.max||1000000)){notify(`Quantity must be between ${service.min} and ${service.max}.`);return}
-    if(charge>balance){notify('Insufficient balance. Add funds first.');return}
+    if(balance==null||charge>balance){notify('Insufficient balance. Add funds first.');return}
     setBusy(true)
     try{
       if(!supabase){notify('Demo mode: connect Supabase to save real orders.');return}
@@ -352,14 +429,13 @@ function NewOrder({t,services,balance,setBalance,setOrders,user,notify}){
         <label className="block"><span className="label">Search</span><div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-brand"/><input className="input pl-11" value={search} onChange={e=>setSearch(e.target.value)} placeholder="সার্ভিসের নাম বা ID লিখে খুঁজুন"/></div></label>
         <label className="block"><span className="label">Category</span><select className="input" value={category} onChange={e=>{setCategory(e.target.value);setSid('')}}><option value="All">সব ক্যাটাগরি</option>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
         <label className="block"><span className="label">Service</span><select className="input" value={sid} onChange={e=>{setSid(e.target.value);const found=visibleServices.find(s=>String(s.id)===String(e.target.value));if(found)setQuantity(found.min||found.min_quantity||1)}} required><option value="">সার্ভিস নির্বাচন করুন</option>{visibleServices.map(s=><option key={s.id} value={s.id}>{s.provider_service_id?`${s.provider_service_id} - `:''}${s.name}</option>)}</select>{!visibleServices.length&&<p className="mt-2 text-xs text-amber-200">এই ফিল্টারে কোনো সার্ভিস পাওয়া যায়নি।</p>}</label>
-        {service&&<div className="rounded-xl border border-brand/20 bg-brand/5 p-4"><div className="mb-2 flex items-center justify-between gap-2"><div className="font-semibold">Service Details · সার্ভিসের বিস্তারিত</div><span className="text-[11px] text-brand">{service.mode==='api'?t.api:t.manual}</span></div><div className="font-medium">{service.name}</div><div className="mt-1 text-xs text-slate-400">{detectServicePlatform(service)} · {service.category||'—'}</div>{service.description&&<p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-300">{service.description}</p>}<div className="mt-3 grid grid-cols-2 gap-2 text-xs"><div className="rounded-lg bg-black/10 p-2"><span className="text-slate-500">Minimum</span><div className="mt-1 font-semibold">{service.min??service.min_quantity??1}</div></div><div className="rounded-lg bg-black/10 p-2"><span className="text-slate-500">Maximum</span><div className="mt-1 font-semibold">{service.max??service.max_quantity??'—'}</div></div><div className="rounded-lg bg-black/10 p-2"><span className="text-slate-500">Price</span><div className="mt-1 font-semibold">{money(service.price)} {isPerThousand?' / 1,000':' / unit'}</div></div><div className="rounded-lg bg-black/10 p-2"><span className="text-slate-500">Average time</span><div className="mt-1 font-semibold">{service.average_time||service.averageTime||service.start_time||'—'}</div></div></div></div>}
+        {service&&<div className="rounded-xl border border-brand/20 bg-brand/5 p-4"><div className="mb-2 flex items-center justify-between gap-2"><div className="font-semibold">Service Details · সার্ভিসের বিস্তারিত</div><span className="text-[11px] text-brand">{service.mode==='api'?t.api:t.manual}</span></div><div className="font-medium">{service.name}</div><div className="mt-1 text-xs text-slate-400">{detectServicePlatform(service)} · {service.category||'—'}</div>{service.description&&<p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-300">{service.description}</p>}<div className="mt-3 grid grid-cols-2 gap-2 text-xs"><div className="rounded-lg bg-black/10 p-2"><span className="text-slate-500">Minimum</span><div className="mt-1 font-semibold">{service.min??service.min_quantity??1}</div></div><div className="rounded-lg bg-black/10 p-2"><span className="text-slate-500">Maximum</span><div className="mt-1 font-semibold">{service.max??service.max_quantity??'—'}</div></div><div className="rounded-lg bg-black/10 p-2"><span className="text-slate-500">Price</span><div className="mt-1 font-semibold">{money(service.price)} {isPerThousand?' / 1,000':' / unit'}</div></div></div></div>}
         <label className="block"><span className="label">Link</span><input className="input" value={link} onChange={e=>setLink(e.target.value)} placeholder="https://..." required/></label>
         <label className="block"><span className="label">Quantity</span><input className="input" type="number" min={service?.min||1} max={service?.max||1000000} step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} required/>{service&&<p className="mt-2 text-xs text-brand">Min: {service.min??service.min_quantity??1} - Max: {service.max??service.max_quantity??'—'}</p>}</label>
-        <div><span className="label">Average time</span><div className="input flex items-center">{service?.average_time||service?.averageTime||service?.start_time||'Provider তথ্য পাওয়া যায়নি'}</div></div>
         <div><span className="label">Charge</span><div className="input flex items-center font-semibold text-brand">{money(charge)}</div><p className="mt-1 text-[11px] text-slate-500">{isPerThousand?'প্রতি ১,০০০ ইউনিট হিসেবে হিসাব':'প্রতি ইউনিট হিসেবে হিসাব'}</p></div>
         <button disabled={busy||!service||!link||Number(quantity)<Number(service?.min||1)||Number(quantity)>Number(service?.max||1000000)} className="btn-primary mt-2 w-full">{busy?'Submitting...':'Submit'}<ArrowUpRight size={16}/></button>
       </div></form>
-      <div className="space-y-5"><div className="rounded-2xl border border-line bg-panel p-5"><div className="text-sm text-slate-400">{t.balance}</div><div className="mt-2 text-2xl font-bold">{money(balance)}</div><a href="/add-funds" className="mt-3 inline-flex items-center gap-2 text-sm text-brand">{t.deposit}<ArrowUpRight size={14}/></a><div className="mt-4 flex justify-between border-t border-line pt-4 text-sm"><span className="text-slate-400">Order Charge</span><strong className="text-brand">{money(charge)}</strong></div></div></div>
+      <div className="space-y-5"><div className="rounded-2xl border border-line bg-panel p-5"><div className="text-sm text-slate-400">{t.balance}</div><div className="mt-2 text-2xl font-bold">{(balance==null?'…':money(balance))}</div><a href="/add-funds" className="mt-3 inline-flex items-center gap-2 text-sm text-brand">{t.deposit}<ArrowUpRight size={14}/></a><div className="mt-4 flex justify-between border-t border-line pt-4 text-sm"><span className="text-slate-400">Order Charge</span><strong className="text-brand">{money(charge)}</strong></div></div></div>
     </div></>
 }
 function Orders({t,orders}){return <><Heading eyebrow="Orders / History" title={t.orders} description="Track every order and its latest status."/><OrderTable t={t} orders={orders}/></>}
