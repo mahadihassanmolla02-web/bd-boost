@@ -163,7 +163,71 @@ function App(){
   const displayName = profile?.full_name || user?.email?.split('@')[0] || 'BD BOOST Member'
 
   if(pageLoading)return <div className="min-h-screen grid place-items-center text-slate-300">BD BOOST · Loading...</div>
-  return <div className="bb-app-shell min-h-screen bg-ink text-slate-100">
+  return <div className="bb-app-shell bb-ui-refresh min-h-screen bg-ink text-slate-100">
+    <style>{`
+      .bb-ui-refresh .input {
+        min-height: 2.9rem;
+        border-radius: .9rem;
+        transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+      }
+      .bb-ui-refresh .input:focus {
+        outline: none;
+        border-color: rgba(232,184,74,.72);
+        box-shadow: 0 0 0 3px rgba(232,184,74,.12);
+      }
+      .bb-ui-refresh .btn-primary,
+      .bb-ui-refresh .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: .55rem;
+        min-height: 2.65rem;
+        border-radius: .9rem;
+        font-weight: 650;
+        transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background-color .18s ease;
+      }
+      .bb-ui-refresh .btn-primary:hover,
+      .bb-ui-refresh .btn-secondary:hover {
+        transform: translateY(-1px);
+      }
+      .bb-ui-refresh .bb-sidebar nav a {
+        min-height: 2.8rem;
+        border-radius: .9rem;
+        transition: background-color .18s ease, color .18s ease, transform .18s ease;
+      }
+      .bb-ui-refresh .bb-sidebar nav a:hover {
+        transform: translateX(2px);
+      }
+      .bb-ui-refresh .bb-mobile-nav a {
+        min-height: 3.2rem;
+        gap: .35rem;
+      }
+      .bb-ui-refresh .bb-wallet-pill {
+        border-radius: 999px;
+        padding: .6rem .9rem;
+      }
+      .bb-ui-refresh .bb-main-content {
+        padding-bottom: max(2rem, env(safe-area-inset-bottom));
+      }
+      @media (max-width: 640px) {
+        .bb-ui-refresh .bb-main-content {
+          padding-left: .9rem;
+          padding-right: .9rem;
+          padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+        }
+        .bb-ui-refresh .btn-primary,
+        .bb-ui-refresh .btn-secondary {
+          min-height: 2.8rem;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bb-ui-refresh .btn-primary,
+        .bb-ui-refresh .btn-secondary,
+        .bb-ui-refresh .bb-sidebar nav a {
+          transition: none;
+        }
+      }
+    `}</style>
     {user && <Sidebar t={t} menu={menu} setMenu={setMenu} isAdmin={profile?.role === "admin"} user={user} signOut={signOut}/> }
     <div className="bb-content-shell">
       <header className="bb-topbar sticky top-0 z-30 border-b border-line/80 bg-ink/85 backdrop-blur-xl">
@@ -375,6 +439,40 @@ const detectServicePlatform = service => {
   }
   return 'Other'
 }
+
+// Display-only English labels. Original service/category values remain unchanged in Supabase.
+const CATALOG_TRANSLATIONS = [
+  ['ফেসবুক','Facebook'],['ইউটিউব','YouTube'],['ইনস্টাগ্রাম','Instagram'],['টিকটক','TikTok'],['টিক টক','TikTok'],
+  ['টেলিগ্রাম','Telegram'],['হোয়াটসঅ্যাপ','WhatsApp'],['হোয়াটসঅ্যাপ','WhatsApp'],['লিংকডইন','LinkedIn'],
+  ['ফলোয়ার','Followers'],['ফলোয়ার','Followers'],['সাবস্ক্রাইবার','Subscribers'],['সাবস্ক্রাইব','Subscribe'],
+  ['লাইক','Likes'],['ভিউ','Views'],['কমেন্ট','Comments'],['শেয়ার','Shares'],['শেয়ার','Shares'],
+  ['ওয়াচ টাইম','Watch Time'],['ওয়াচ টাইম','Watch Time'],['ঘণ্টা','Hours'],['ঘন্টা','Hours'],['মিনিট','Minutes'],
+  ['পোস্ট','Posts'],['পেজ','Page'],['গ্রুপ','Group'],['চ্যানেল','Channel'],['অ্যাকাউন্ট','Account'],
+  ['প্রমোশন','Promotion'],['প্রচার','Promotion'],['বিজ্ঞাপন','Advertising'],['ট্রাফিক','Traffic'],
+  ['ওয়েবসাইট','Website'],['ওয়েবসাইট','Website'],['বাংলাদেশ','Bangladesh'],['বিশ্বব্যাপী','Worldwide'],
+  ['দ্রুত','Fast'],['গ্যারান্টি','Guaranteed'],['রিফিল','Refill'],['নন ড্রপ','Non-Drop'],
+  ['ড্রপ','Drop'],['কাস্টম','Custom'],['সার্ভিস','Service'],['সেবা','Service'],
+  ['সকল','All'],['সব','All'],['অন্যান্য','Other'],['নতুন','New'],['পুরাতন','Old'],
+  ['উচ্চ মানের','High Quality'],['কম দামে','Low Price'],['প্রতি','Per'],['হাজার','Thousand'],
+  ['অর্ডার','Order'],['অর্ডারসমূহ','Orders'],['সক্রিয়','Active'],['নিষ্ক্রিয়','Inactive']
+]
+const displayCatalogText = value => {
+  let text=String(value??'').trim()
+  if(!text) return ''
+  for(const [bn,en] of CATALOG_TRANSLATIONS) text=text.replaceAll(bn,en)
+  return text.replace(/\s+/g,' ').replace(/\s+([,.:|/])/g,'$1').trim()
+}
+const PLATFORM_BRAND = {
+  Facebook:{mark:'f',bg:'#1877F2'},YouTube:{mark:'▶',bg:'#FF0033'},Instagram:{mark:'◎',bg:'#C13584'},
+  TikTok:{mark:'♪',bg:'#111827'},Telegram:{mark:'➤',bg:'#229ED9'},'X (Twitter)':{mark:'𝕏',bg:'#111827'},
+  LinkedIn:{mark:'in',bg:'#0A66C2'},Discord:{mark:'◈',bg:'#5865F2'},Spotify:{mark:'≋',bg:'#1DB954'},
+  Twitch:{mark:'▣',bg:'#9146FF'},SoundCloud:{mark:'☁',bg:'#FF5500'},'Web Traffic':{mark:'↗',bg:'#0F766E'}
+}
+function PlatformLogo({platform,size='md'}){
+  const brand=PLATFORM_BRAND[platform]||{mark:String(platform||'S').slice(0,1).toUpperCase(),bg:'#64748b'}
+  const dimensions=size==='sm'?'h-8 w-8 text-sm':'h-11 w-11 text-lg'
+  return <span aria-label={`${platform} logo`} title={platform} className={`inline-flex shrink-0 items-center justify-center rounded-xl font-black text-white shadow-sm ${dimensions}`} style={{background:brand.bg}}>{brand.mark}</span>
+}
 function PlatformPicker({services,selected,onSelect}){
   const counts=services.reduce((acc,s)=>{const p=detectServicePlatform(s);acc[p]=(acc[p]||0)+1;return acc},{})
   return <div className="bb-platform-grid">{SERVICE_PLATFORMS.map(p=><button type="button" key={p.name} onClick={()=>onSelect(selected===p.name?'All':p.name)} className={`bb-platform-chip ${selected===p.name?'is-active':''}`}><span className="bb-platform-icon">{p.icon}</span><span>{p.name}</span><small>{counts[p.name]||0}</small></button>)}</div>
@@ -387,7 +485,7 @@ function NewOrder({t,services,balance,setBalance,setOrders,user,notify}){
   const charge=service?(isPerThousand ? Number(service.price||0)*Number(quantity||0)/1000 : Number(service.price||0)*Number(quantity||0)):0
   const platformRows=services.filter(s=>platform==='All'||detectServicePlatform(s)===platform)
   const categories=[...new Set([...platformRows].sort((a,b)=>Number(a.sort_order??Number.MAX_SAFE_INTEGER)-Number(b.sort_order??Number.MAX_SAFE_INTEGER)).map(s=>s.category).filter(Boolean))]
-  const visibleServices=platformRows.filter(s=>(category==='All'||s.category===category)&&`${s.name||''} ${s.category||''} ${s.provider_service_id||''}`.toLowerCase().includes(search.toLowerCase()))
+  const visibleServices=platformRows.filter(s=>(category==='All'||s.category===category)&&`${s.name||''} ${s.category||''} ${s.provider_service_id||''} ${displayCatalogText(s.name)} ${displayCatalogText(s.category)}`.toLowerCase().includes(search.toLowerCase()))
   const submit=async e=>{
     e.preventDefault()
     if(!service){notify('Select a service first.');return}
@@ -430,10 +528,10 @@ function NewOrder({t,services,balance,setBalance,setOrders,user,notify}){
     <div className="mb-5 rounded-2xl border border-line bg-panel p-4 sm:p-5"><div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-semibold">Browse by Platform</h2><button type="button" onClick={()=>{setPlatform('All');setCategory('All');setSearch('')}} className="text-xs text-brand">সব সার্ভিস</button></div><PlatformPicker services={services} selected={platform} onSelect={v=>{setPlatform(v);setCategory('All');setSid('')}}/></div>
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.08fr)_minmax(340px,.92fr)]">
       <form onSubmit={submit} className="rounded-2xl border border-line bg-panel overflow-hidden"><div className="bb-order-panel-heading"><div className="flex flex-wrap gap-2"><span className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#9b651b]">▣ New Order</span><a href="/add-funds" className="rounded-xl bg-[#647b16] px-4 py-2.5 text-sm font-semibold text-white">💰 Add Funds</a></div></div><div className="space-y-4 p-5 sm:p-7">
-        <label className="block"><span className="label">Search</span><div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-brand"/><input className="input pl-11" value={search} onChange={e=>setSearch(e.target.value)} placeholder="সার্ভিসের নাম বা ID লিখে খুঁজুন"/></div></label>
-        <label className="block"><span className="label">Category</span><select className="input" value={category} onChange={e=>{setCategory(e.target.value);setSid('')}}><option value="All">সব ক্যাটাগরি</option>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
-        <label className="block"><span className="label">Service</span><select className="input" value={sid} onChange={e=>{setSid(e.target.value);const found=visibleServices.find(s=>String(s.id)===String(e.target.value));if(found)setQuantity(found.min||found.min_quantity||1)}} required><option value="">সার্ভিস নির্বাচন করুন</option>{visibleServices.map(s=><option key={s.id} value={s.id}>{s.provider_service_id?`${s.provider_service_id} - `:''}${s.name}</option>)}</select>{!visibleServices.length&&<p className="mt-2 text-xs text-amber-200">এই ফিল্টারে কোনো সার্ভিস পাওয়া যায়নি।</p>}</label>
-        {service&&<div className="rounded-xl border border-brand/20 bg-brand/5 p-4"><div className="mb-2 flex items-center justify-between gap-2"><div className="font-semibold">Service Details · সার্ভিসের বিস্তারিত</div><span className="text-[11px] text-brand">{service.mode==='api'?t.api:t.manual}</span></div><div className="font-medium">{service.name}</div><div className="mt-1 text-xs text-slate-400">{detectServicePlatform(service)} · {service.category||'—'}</div>{service.description&&<p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-300">{service.description}</p>}<div className="mt-3 grid grid-cols-2 gap-2 text-xs"><div className="rounded-lg bg-black/10 p-2"><span className="text-slate-500">Minimum</span><div className="mt-1 font-semibold">{service.min??service.min_quantity??1}</div></div><div className="rounded-lg bg-black/10 p-2"><span className="text-slate-500">Maximum</span><div className="mt-1 font-semibold">{service.max??service.max_quantity??'—'}</div></div><div className="rounded-lg bg-black/10 p-2"><span className="text-slate-500">Price</span><div className="mt-1 font-semibold">{money(service.price)} {isPerThousand?' / 1,000':' / unit'}</div></div></div></div>}
+        <label className="block"><span className="label mb-2 block">Search Services</span><div className="relative flex items-center"><Search size={18} strokeWidth={2.2} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand"/><input aria-label="Search services" className="input !h-12 !pl-12 !pr-4" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search by service name or ID..."/></div></label>
+        <label className="block"><span className="label mb-2 block">Category</span><select className="input !h-12" value={category} onChange={e=>{setCategory(e.target.value);setSid('')}}><option value="All">All Categories</option>{categories.map(c=><option key={c} value={c}>{displayCatalogText(c)}</option>)}</select></label>
+        <div className="block"><div className="mb-2 flex items-center justify-between gap-3"><span className="label">Choose a Service</span><span className="text-xs text-slate-500">{visibleServices.length} available</span></div><div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-line bg-black/10 p-2">{visibleServices.map(s=>{const servicePlatform=detectServicePlatform(s);const selected=String(sid)===String(s.id);return <button type="button" key={s.id} onClick={()=>{setSid(String(s.id));setQuantity(s.min||s.min_quantity||1)}} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selected?'border-brand/60 bg-brand/10 shadow-sm':'border-transparent bg-white/[.025] hover:border-line hover:bg-white/[.05]'}`}><PlatformLogo platform={servicePlatform} size="sm"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-100">{s.provider_service_id?`${s.provider_service_id} · `:''}{displayCatalogText(s.name)}</span><span className="mt-1 block truncate text-xs text-slate-500">{displayCatalogText(s.category||servicePlatform)}</span></span><span className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${selected?'bg-brand text-white':'bg-white/5 text-slate-400'}`}>{selected?'Selected':'Select'}</span></button>})}{!visibleServices.length&&<p className="px-3 py-8 text-center text-sm text-amber-200">No services found. Try another search or category.</p>}</div></div>
+        {service&&<div className="rounded-2xl border border-brand/25 bg-gradient-to-br from-brand/10 to-transparent p-4 sm:p-5"><div className="mb-3 flex items-center justify-between gap-2"><div className="font-semibold">Service Details</div><span className="rounded-full bg-brand/10 px-3 py-1 text-[11px] font-semibold text-brand">{service.mode==='api'?t.api:t.manual}</span></div><div className="flex items-center gap-3"><PlatformLogo platform={detectServicePlatform(service)}/><div className="min-w-0"><div className="font-semibold leading-5">{displayCatalogText(service.name)}</div><div className="mt-1 text-xs text-slate-400">{detectServicePlatform(service)} · {displayCatalogText(service.category||'—')}</div></div></div>{service.description&&<p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-300">{displayCatalogText(service.description)}</p>}<div className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3"><div className="rounded-xl bg-black/15 p-3"><span className="text-slate-500">Minimum</span><div className="mt-1 font-semibold">{service.min??service.min_quantity??1}</div></div><div className="rounded-xl bg-black/15 p-3"><span className="text-slate-500">Maximum</span><div className="mt-1 font-semibold">{service.max??service.max_quantity??'—'}</div></div><div className="col-span-2 rounded-xl bg-black/15 p-3 sm:col-span-1"><span className="text-slate-500">Price</span><div className="mt-1 font-semibold">{money(service.price)} {isPerThousand?' / 1,000':' / unit'}</div></div></div></div>}
         <label className="block"><span className="label">Link</span><input className="input" value={link} onChange={e=>setLink(e.target.value)} placeholder="https://..." required/></label>
         <label className="block"><span className="label">Quantity</span><input className="input" type="number" min={service?.min||1} max={service?.max||1000000} step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} required/>{service&&<p className="mt-2 text-xs text-brand">Min: {service.min??service.min_quantity??1} - Max: {service.max??service.max_quantity??'—'}</p>}</label>
         <div><span className="label">Charge</span><div className="input flex items-center font-semibold text-brand">{money(charge)}</div><p className="mt-1 text-[11px] text-slate-500">{isPerThousand?'প্রতি ১,০০০ ইউনিট হিসেবে হিসাব':'প্রতি ইউনিট হিসেবে হিসাব'}</p></div>
@@ -445,10 +543,10 @@ function NewOrder({t,services,balance,setBalance,setOrders,user,notify}){
 function Orders({t,orders}){return <><Heading eyebrow="Orders / History" title={t.orders} description="Track every order and its latest status."/><OrderTable t={t} orders={orders}/></>}
 function Services({t,services}){
   const [platform,setPlatform]=useState('All'),[search,setSearch]=useState(''),[category,setCategory]=useState('All')
-  const rows=services.filter(s=>(platform==='All'||detectServicePlatform(s)===platform)&&`${s.name||''} ${s.category||''} ${s.provider_service_id||''}`.toLowerCase().includes(search.toLowerCase()))
+  const rows=services.filter(s=>(platform==='All'||detectServicePlatform(s)===platform)&&`${s.name||''} ${s.category||''} ${s.provider_service_id||''} ${displayCatalogText(s.name)} ${displayCatalogText(s.category)}`.toLowerCase().includes(search.toLowerCase()))
   const categories=[...new Set([...rows].sort((a,b)=>Number(a.sort_order??Number.MAX_SAFE_INTEGER)-Number(b.sort_order??Number.MAX_SAFE_INTEGER)).map(s=>s.category).filter(Boolean))]
   const filtered=rows.filter(s=>category==='All'||s.category===category)
-  return <><Heading eyebrow="Catalog" title={t.catalog} description={t.catalogHint}/><div className="mb-5 rounded-2xl border border-line bg-panel p-4 sm:p-5"><PlatformPicker services={services} selected={platform} onSelect={v=>{setPlatform(v);setCategory('All')}}/><input className="input mt-4" value={search} onChange={e=>setSearch(e.target.value)} placeholder="সার্ভিস খুঁজুন..."/><select className="input mt-3" value={category} onChange={e=>setCategory(e.target.value)}><option value="All">সব ক্যাটাগরি</option>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select></div><div className="mb-3 text-xs text-slate-500">{filtered.length}টি সার্ভিস পাওয়া গেছে</div><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{filtered.map(s=><div key={s.id} className="rounded-2xl border border-line bg-panel p-5"><div className="mb-4 flex items-center justify-between"><span className="rounded-lg bg-brand/10 px-3 py-1.5 text-xs text-amber-100">{detectServicePlatform(s)}</span><span className="text-xs text-slate-500">{s.mode==='api'?t.api:t.manual}</span></div><h3 className="font-semibold">{s.name}</h3><p className="mt-2 text-sm text-slate-500">{s.category}</p><div className="mt-5 flex items-end justify-between"><div><div className="text-xs text-slate-500">{s.provider_id===SMMSUN_PROVIDER_ID?'প্রতি ১,০০০ ইউনিটের মূল্য':t.price}</div><div className="mt-1 text-xl font-bold">{money(s.price)}</div></div><a href="/new-order" className="btn-secondary">{t.place}<ArrowUpRight size={14}/></a></div></div>)}</div>{!filtered.length&&<div className="rounded-2xl border border-line bg-panel p-8 text-center text-slate-400">কোনো সার্ভিস পাওয়া যায়নি।</div>}</>
+  return <><Heading eyebrow="Catalog" title={t.catalog} description={t.catalogHint}/><div className="mb-5 rounded-2xl border border-line bg-panel p-4 sm:p-5"><PlatformPicker services={services} selected={platform} onSelect={v=>{setPlatform(v);setCategory('All')}}/><div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_260px]"><div className="relative flex items-center"><Search size={18} strokeWidth={2.2} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand"/><input aria-label="Search services" className="input !h-12 !pl-12" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search services by name or ID..."/></div><select aria-label="Filter by category" className="input !h-12" value={category} onChange={e=>setCategory(e.target.value)}><option value="All">All Categories</option>{categories.map(c=><option key={c} value={c}>{displayCatalogText(c)}</option>)}</select></div></div><div className="mb-4 flex items-center justify-between gap-3"><span className="text-sm text-slate-400">{filtered.length} services found</span><span className="text-xs text-slate-500">Browse the catalog</span></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(s=><div key={s.id} className="group rounded-2xl border border-line bg-panel p-4 transition duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lg hover:shadow-black/20 sm:p-5"><div className="mb-4 flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><PlatformLogo platform={detectServicePlatform(s)}/><div className="min-w-0"><span className="block truncate text-xs font-semibold text-brand">{detectServicePlatform(s)}</span><span className="mt-1 block truncate text-[11px] text-slate-500">{displayCatalogText(s.category||'General')}</span></div></div><span className="shrink-0 rounded-full bg-white/[.05] px-2.5 py-1 text-[10px] text-slate-400">{s.mode==='api'?t.api:t.manual}</span></div><h3 className="min-h-10 text-sm font-semibold leading-5 text-slate-100">{displayCatalogText(s.name)}</h3><div className="mt-4 flex items-end justify-between gap-3 border-t border-line/80 pt-4"><div className="min-w-0"><div className="text-[11px] text-slate-500">{s.provider_id===SMMSUN_PROVIDER_ID?'Price per 1,000':t.price}</div><div className="mt-1 text-lg font-bold text-brand">{money(s.price)}</div></div><a href="/new-order" className="btn-secondary shrink-0 !px-3 !py-2 text-xs">{t.place}<ArrowUpRight size={14}/></a></div></div>)}</div>{!filtered.length&&<div className="rounded-2xl border border-line bg-panel p-8 text-center text-slate-400">No services found. Try another search or category.</div>}</>
 }
 function AddFunds({t,deposits,setDeposits,paymentSettings,user,notify}){
   const [method,setMethod]=useState('bKash'),[amount,setAmount]=useState('500'),[trx,setTrx]=useState(''),[sender,setSender]=useState('')
